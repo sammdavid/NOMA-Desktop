@@ -21,6 +21,7 @@ import type {
 } from './types';
 import { Sidebar } from './components/Sidebar';
 import { PlayerDock } from './components/PlayerDock';
+import { Titlebar } from './components/Titlebar';
 import { HomeView } from './views/HomeView';
 import { LibraryView } from './views/LibraryView';
 import { DetailView } from './views/DetailView';
@@ -149,7 +150,10 @@ export function App() {
   const editablePlaylists = library.playlists.filter((p) => p.source === 'local');
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[var(--bg)] text-[var(--on-surface)]">
+    <div className="flex flex-col h-screen w-screen overflow-hidden bg-[var(--bg)] text-[var(--on-surface)]">
+      <Titlebar currentTrack={player.currentTrack} isPlaying={player.isPlaying} />
+
+      <div className="flex flex-1 min-h-0 w-full overflow-hidden">
       <Sidebar
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
@@ -281,10 +285,15 @@ export function App() {
           <SettingsView
             theme={config.theme}
             userName={config.userName}
+            minimizeToTray={config.minimizeToTray ?? true}
             library={library}
             player={player}
             onSelectTheme={handleSelectTheme}
             onSaveUserName={(name) => nomaApi.setUserName(name).then(setConfig)}
+            onToggleMinimizeToTray={(enabled) => {
+              setConfig((prev) => ({ ...prev, minimizeToTray: enabled }));
+              nomaApi.setMinimizeToTray(enabled).then(setConfig);
+            }}
             onAddDirectory={handleAddMusicDir}
             onRemoveDirectory={(path) => nomaApi.removeMusicDir(path).then(setLibrary)}
             onRescan={() => nomaApi.rescanLibrary().then(setLibrary)}
@@ -292,6 +301,7 @@ export function App() {
           />
         )}
       </main>
+      </div>
 
       {/* Bottom Floating Full-Pill Monochrome Player Dock */}
       {!nowPlayingOpen && (

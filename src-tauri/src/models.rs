@@ -94,6 +94,10 @@ pub struct LibrarySnapshot {
     pub is_scanning: bool,
 }
 
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppConfig {
@@ -106,6 +110,8 @@ pub struct AppConfig {
     pub volume: f32,
     #[serde(default)]
     pub paired_phone: Option<PairedPhoneConfig>,
+    #[serde(default = "default_true")]
+    pub minimize_to_tray: bool,
 }
 
 impl Default for AppConfig {
@@ -125,6 +131,7 @@ impl Default for AppConfig {
             recently_played_ids: Vec::new(),
             volume: 0.85,
             paired_phone: None,
+            minimize_to_tray: true,
         }
     }
 }

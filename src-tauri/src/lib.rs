@@ -1,6 +1,7 @@
 mod audio;
 mod library;
 mod lyrics;
+mod media_controls;
 mod metadata;
 mod models;
 mod phone;
@@ -12,13 +13,16 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use rand::seq::SliceRandom;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::menu::{MenuBuilder, MenuItemBuilder};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 
 use crate::audio::{
     extract_waveform_peaks, extract_waveform_peaks_from_source, AudioCommand, AudioEngine,
 };
 use crate::library::{generate_fallback_waveform, load_config, save_config, scan_directories};
 use crate::lyrics::{fetch_lyrics_for_track, read_embedded_lyrics, LyricsPayload};
+use crate::media_controls::{SystemMediaAction, SystemMediaBridge};
 use crate::metadata::{search_all_providers, write_track_tags, MetadataCandidate, TrackTagUpdate};
 use crate::models::{
     AppConfig, LibrarySnapshot, PlayerStateSnapshot, Playlist, RepeatMode, Track, TrackSource,
@@ -95,6 +99,7 @@ pub struct AppState {
     audio: Arc<AudioEngine>,
     ram_pool: Arc<RamBufferPool>,
     transfers: Arc<TransferManager>,
+    media_controls: Arc<SystemMediaBridge>,
     session_counter: Arc<AtomicU64>,
     config_path: PathBuf,
     art_cache_dir: PathBuf,
@@ -196,7 +201,105 @@ impl AppState {
 
     fn emit_player(&self) {
         let snap = self.snapshot_player();
+        self.media_controls.update_state(
+            snap.current_track.as_ref(),
+            snap.is_playing,
+            snap.position_ms,
+        );
         let _ = self.app_handle.emit("player:state", &snap);
+    }
+
+    fn handle_system_media_action(self: &Arc<Self>, action: SystemMediaAction) {
+        match action {
+            SystemMediaAction::Play => {
+                if !self.audio.telemetry.is_playing.load(Ordering::Relaxed) {
+                    let has_track = self.core.lock().unwrap().queue_index.is_some();
+                    if has_track {
+                        self.audio.send(AudioCommand::Resume);
+                        self.audio.telemetry.is_playing.store(true, Ordering::Relaxed);
+                        self.emit_player();
+                    }
+                }
+            }
+            SystemMediaAction::Pause => {
+                if self.audio.telemetry.is_playing.load(Ordering::Relaxed) {
+                    self.audio.send(AudioCommand::Pause);
+                    self.audio.telemetry.is_playing.store(false, Ordering::Relaxed);
+                    self.emit_player();
+                }
+            }
+            SystemMediaAction::Toggle => {
+                let is_playing = self.audio.telemetry.is_playing.load(Ordering::Relaxed);
+                if is_playing {
+                    self.audio.send(AudioCommand::Pause);
+                    self.audio.telemetry.is_playing.store(false, Ordering::Relaxed);
+                } else {
+                    let has_track = self.core.lock().unwrap().queue_index.is_some();
+                    if has_track {
+                        self.audio.send(AudioCommand::Resume);
+                        self.audio.telemetry.is_playing.store(true, Ordering::Relaxed);
+                    }
+                }
+                self.emit_player();
+            }
+            SystemMediaAction::Next => {
+                let next_idx = {
+                    let g = self.core.lock().unwrap();
+                    match (g.queue_index, g.queue.len()) {
+                        (Some(i), len) if len > 0 => {
+                            if i + 1 < len {
+                                Some(i + 1)
+                            } else if g.repeat_mode == RepeatMode::All {
+                                Some(0)
+                            } else {
+                                None
+                            }
+                        }
+                        _ => None,
+                    }
+                };
+                if let Some(idx) = next_idx {
+                    self.start_playing_index(idx);
+                }
+            }
+            SystemMediaAction::Previous => {
+                let pos = self.audio.telemetry.position_ms.load(Ordering::Relaxed);
+                if pos > 3000 {
+                    self.audio.send(AudioCommand::Seek(0));
+                    self.audio.telemetry.position_ms.store(0, Ordering::Relaxed);
+                    self.emit_player();
+                } else {
+                    let prev_idx = {
+                        let g = self.core.lock().unwrap();
+                        match (g.queue_index, g.queue.len()) {
+                            (Some(i), len) if len > 0 => {
+                                if i > 0 {
+                                    Some(i - 1)
+                                } else if g.repeat_mode == RepeatMode::All {
+                                    Some(len - 1)
+                                } else {
+                                    Some(0)
+                                }
+                            }
+                            _ => None,
+                        }
+                    };
+                    if let Some(idx) = prev_idx {
+                        self.start_playing_index(idx);
+                    }
+                }
+            }
+            SystemMediaAction::Stop => {
+                self.audio.send(AudioCommand::Stop);
+                self.audio.telemetry.is_playing.store(false, Ordering::Relaxed);
+                self.emit_player();
+            }
+            SystemMediaAction::SeekMs(ms) => {
+                self.audio.send(AudioCommand::Seek(ms));
+                self.audio.telemetry.position_ms.store(ms, Ordering::Relaxed);
+                self.emit_player();
+            }
+        }
     }
 
     fn push_remote_state_async(&self) {
@@ -1724,6 +1827,14 @@ async fn save_track_tags(
     Ok(state.snapshot_library())
 }
 
+#[tauri::command]
+fn set_minimize_to_tray(state: State<'_, Arc<AppState>>, enabled: bool) -> AppConfig {
+    let mut g = state.core.lock().unwrap();
+    g.config.minimize_to_tray = enabled;
+    save_config(&state.config_path, &g.config);
+    g.config.clone()
+}
+
 // ── Tauri App Bootstrap ──────────────────────────────────────────────────────
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -1776,11 +1887,34 @@ pub fn run() {
                 }
             }));
 
+            // Extract Win32 HWND for Windows SMTC (hardware media keys + lockscreen/taskbar overlay)
+            let main_hwnd: Option<*mut std::ffi::c_void> = {
+                #[cfg(target_os = "windows")]
+                {
+                    app.get_webview_window("main")
+                        .and_then(|w| w.hwnd().ok())
+                        .map(|h| h.0 as *mut std::ffi::c_void)
+                }
+                #[cfg(not(target_os = "windows"))]
+                {
+                    None
+                }
+            };
+
+            let holder_for_smtc = Arc::clone(&app_state_holder);
+            let media_controls = Arc::new(SystemMediaBridge::init(main_hwnd, move |action| {
+                let maybe_state = holder_for_smtc.lock().ok().and_then(|g| g.clone());
+                if let Some(st) = maybe_state {
+                    st.handle_system_media_action(action);
+                }
+            }));
+
             let state = Arc::new(AppState {
                 core,
                 audio,
                 ram_pool: Arc::new(RamBufferPool::new()),
                 transfers: Arc::new(TransferManager::new()),
+                media_controls,
                 session_counter: Arc::new(AtomicU64::new(0)),
                 config_path,
                 art_cache_dir,
@@ -1873,9 +2007,90 @@ pub fn run() {
                 }
             });
 
-            app.manage(state);
+            app.manage(Arc::clone(&state));
 
+            // System Tray Icon + Menu (Show, Play/Pause, Prev, Next, Quit)
+            let show_item = MenuItemBuilder::with_id("tray_show", "Show NOMA").build(app)?;
+            let toggle_item = MenuItemBuilder::with_id("tray_toggle", "Play / Pause").build(app)?;
+            let prev_item = MenuItemBuilder::with_id("tray_prev", "Previous Track").build(app)?;
+            let next_item = MenuItemBuilder::with_id("tray_next", "Next Track").build(app)?;
+            let quit_item = MenuItemBuilder::with_id("tray_quit", "Quit NOMA").build(app)?;
+
+            let tray_menu = MenuBuilder::new(app)
+                .item(&show_item)
+                .separator()
+                .item(&toggle_item)
+                .item(&prev_item)
+                .item(&next_item)
+                .separator()
+                .item(&quit_item)
+                .build()?;
+
+            let tray_state = Arc::clone(&state);
+            let mut tray_builder = TrayIconBuilder::new()
+                .menu(&tray_menu)
+                .tooltip("NOMA Desktop")
+                .show_menu_on_left_click(false)
+                .on_menu_event(move |app_handle, event| match event.id().as_ref() {
+                    "tray_show" => {
+                        if let Some(win) = app_handle.get_webview_window("main") {
+                            let _ = win.unminimize();
+                            let _ = win.show();
+                            let _ = win.set_focus();
+                        }
+                    }
+                    "tray_toggle" => {
+                        tray_state.handle_system_media_action(SystemMediaAction::Toggle);
+                    }
+                    "tray_prev" => {
+                        tray_state.handle_system_media_action(SystemMediaAction::Previous);
+                    }
+                    "tray_next" => {
+                        tray_state.handle_system_media_action(SystemMediaAction::Next);
+                    }
+                    "tray_quit" => {
+                        app_handle.exit(0);
+                    }
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        let app_handle = tray.app_handle();
+                        if let Some(win) = app_handle.get_webview_window("main") {
+                            let _ = win.unminimize();
+                            let _ = win.show();
+                            let _ = win.set_focus();
+                        }
+                    }
+                });
+
+            if let Some(icon) = app.default_window_icon().cloned() {
+                tray_builder = tray_builder.icon(icon);
+            }
+            let _tray = tray_builder.build(app)?;
+
+            // Intercept close button when "Minimize to tray" is enabled
+            let close_state = Arc::clone(&state);
             if let Some(win) = app.get_webview_window("main") {
+                let win_for_close = win.clone();
+                win.on_window_event(move |event| {
+                    if let WindowEvent::CloseRequested { api, .. } = event {
+                        let hide_to_tray = close_state
+                            .core
+                            .lock()
+                            .map(|g| g.config.minimize_to_tray)
+                            .unwrap_or(true);
+                        if hide_to_tray {
+                            api.prevent_close();
+                            let _ = win_for_close.hide();
+                        }
+                    }
+                });
                 let _ = win.show();
                 let _ = win.set_focus();
             }
@@ -1926,6 +2141,7 @@ pub fn run() {
             search_metadata_providers,
             read_track_embedded_lyrics,
             save_track_tags,
+            set_minimize_to_tray,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Noma Desktop");

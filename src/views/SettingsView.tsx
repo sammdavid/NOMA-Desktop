@@ -5,10 +5,12 @@ import type { LibrarySnapshot, PlayerStateSnapshot, ThemeMode } from '../types';
 interface SettingsViewProps {
   theme: ThemeMode;
   userName: string;
+  minimizeToTray: boolean;
   library: LibrarySnapshot;
   player: PlayerStateSnapshot;
   onSelectTheme: (mode: ThemeMode) => void;
   onSaveUserName: (name: string) => void;
+  onToggleMinimizeToTray: (enabled: boolean) => void;
   onAddDirectory: () => void;
   onRemoveDirectory: (path: string) => void;
   onRescan: () => void;
@@ -48,10 +50,12 @@ const THEME_OPTIONS: {
 export function SettingsView({
   theme,
   userName,
+  minimizeToTray,
   library,
   player,
   onSelectTheme,
   onSaveUserName,
+  onToggleMinimizeToTray,
   onAddDirectory,
   onRemoveDirectory,
   onRescan,
@@ -222,6 +226,39 @@ export function SettingsView({
             Save
           </button>
         </form>
+      </section>
+
+      {/* Desktop & System Tray */}
+      <section className="space-y-3">
+        <h2 className="text-[15px] font-bold text-[var(--on-surface)]">Desktop &amp; System Tray</h2>
+        <div className="noma-card p-4 flex items-center justify-between gap-4">
+          <div>
+            <div className="text-[13.5px] font-semibold text-[var(--on-surface)]">
+              Keep running in system tray on close
+            </div>
+            <p className="text-[12px] text-[var(--on-surface-variant)] mt-0.5">
+              Clicking the close button minimizes NOMA to the Windows notification tray so music and
+              media keys keep playing. Use &ldquo;Quit NOMA&rdquo; from the tray menu to exit completely.
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={minimizeToTray}
+            onClick={() => onToggleMinimizeToTray(!minimizeToTray)}
+            className={`relative w-11 h-6 rounded-full transition-colors shrink-0 ${
+              minimizeToTray ? 'bg-[var(--on-surface)]' : 'bg-[var(--surface-high)]'
+            }`}
+          >
+            <span
+              className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full transition-transform ${
+                minimizeToTray
+                  ? 'translate-x-5 bg-[var(--on-primary)]'
+                  : 'translate-x-0 bg-[var(--on-surface-variant)]'
+              }`}
+            />
+          </button>
+        </div>
       </section>
     </div>
   );

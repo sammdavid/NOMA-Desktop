@@ -69,6 +69,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   favoriteIds: [],
   recentlyPlayedIds: [],
   volume: 0.85,
+  minimizeToTray: true,
 };
 
 export const DEFAULT_PHONE_STATUS: PhoneConnectionStatus = {
@@ -115,6 +116,11 @@ export const nomaApi = {
   async setUserName(name: string): Promise<AppConfig> {
     if (!isTauriRuntime()) return { ...DEFAULT_CONFIG, userName: name };
     return invoke<AppConfig>('set_user_name', { name });
+  },
+
+  async setMinimizeToTray(enabled: boolean): Promise<AppConfig> {
+    if (!isTauriRuntime()) return { ...DEFAULT_CONFIG, minimizeToTray: enabled };
+    return invoke<AppConfig>('set_minimize_to_tray', { enabled });
   },
 
   async pickMusicDirectory(): Promise<string | null> {

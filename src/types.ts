@@ -154,6 +154,7 @@ export interface AppConfig {
   favoriteIds: string[];
   recentlyPlayedIds: string[];
   volume: number;
+  minimizeToTray?: boolean;
 }
 
 export type MainTab =

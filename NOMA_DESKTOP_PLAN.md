@@ -191,3 +191,9 @@ Most Wi-Fi phone streamers buffer every 5 seconds because they dribble tiny chun
 - [x] Drag-and-drop **PC → Phone** uploader (with progress bar, folder preservation, automatic Android MediaStore refresh).
 - [x] **Phone → PC** downloader (single track, whole album, or playlist to local PC folder).
 - [x] Port **Metadata Utility** (5 keyless providers + `lofty` tag writing) and **Synced Lyrics** (`LRCLIB`).
+
+### Phase 5 — Native Windows Polish & Release Build
+- [x] Windows SMTC (`souvlaki`) hardware media keys + taskbar/lockscreen metadata & album art overlay.
+- [x] System tray icon + playback menu (`Show`, `Play / Pause`, `Prev`, `Next`, `Quit`) + configurable minimize-to-tray on close.
+- [x] Custom frameless editorial titlebar (`decorations: false`, drag region, monochrome Minimize / Maximize / Close controls).
+- [x] Production Windows release bundle (`npm run tauri build` → `.exe` / `.msi` installers).

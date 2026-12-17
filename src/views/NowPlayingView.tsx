@@ -120,7 +120,7 @@ export function NowPlayingView({
   const backdropUrl = resolveArtworkUrl(track?.artPath);
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#000000] text-[#F5F5F5] flex flex-col overflow-hidden">
+    <div className="fixed inset-x-0 bottom-0 top-9 z-50 bg-[#000000] text-[#F5F5F5] flex flex-col overflow-hidden">
       {/* Subtle Ambient Blurred Artwork Backdrop (matching Noma Android NowPlayingScreen) */}
       {backdropUrl && (
         <div

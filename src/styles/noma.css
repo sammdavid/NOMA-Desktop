@@ -1,0 +1,187 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("/fonts/plus_jakarta_sans.ttf") format("truetype");
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root,
+[data-theme="light"] {
+  --bg: #FBF9F9;
+  --surface: #FBF9F9;
+  --surface-lowest: #FFFFFF;
+  --surface-low: #F5F3F3;
+  --surface-container: #EFEDED;
+  --surface-high: #E9E8E7;
+  --surface-highest: #E3E2E2;
+  --card-surface: rgba(255, 255, 255, 0.90);
+  --primary: #5C5C5C;
+  --primary-container: #747474;
+  --on-primary: #FFFFFF;
+  --on-surface: #2B2B2A;
+  --on-surface-variant: #5A5C5C;
+  --outline: #747878;
+  --outline-variant: #C4C7C7;
+  --divider: rgba(196, 199, 199, 0.34);
+  --destructive: #E53935;
+
+  --card-fill: linear-gradient(180deg, #FFFFFF 0%, #F5F3F3 100%);
+  --card-border: #E8E9E9;
+  --dock-fill: linear-gradient(180deg, #FFFFFF 0%, #F1F0F0 100%);
+  --dock-border: #E6E7E7;
+  --dock-active: #EBEBEB;
+  --dock-shadow: 0 12px 32px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.04);
+  --card-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+  --wave-inactive: rgba(43, 43, 42, 0.22);
+  --wave-active: #2B2B2A;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg: #121316;
+  --surface: #121316;
+  --surface-lowest: #1C1E22;
+  --surface-low: #181A1E;
+  --surface-container: #23252A;
+  --surface-high: #2A2D33;
+  --surface-highest: #33363D;
+  --card-surface: rgba(28, 30, 34, 0.92);
+  --primary: #C8CACD;
+  --primary-container: #2A2D33;
+  --on-primary: #121316;
+  --on-surface: #F2F2F2;
+  --on-surface-variant: #A6A8AD;
+  --outline: #7C7F85;
+  --outline-variant: #34373E;
+  --divider: rgba(52, 55, 62, 0.55);
+  --destructive: #E53935;
+
+  --card-fill: linear-gradient(180deg, #1F2127 0%, #15171C 100%);
+  --card-border: rgba(255, 255, 255, 0.055);
+  --dock-fill: linear-gradient(180deg, #282B34 0%, #1A1C22 100%);
+  --dock-border: rgba(255, 255, 255, 0.06);
+  --dock-active: rgba(255, 255, 255, 0.10);
+  --dock-shadow: 0 18px 42px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.25);
+  --card-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  --wave-inactive: rgba(242, 242, 242, 0.24);
+  --wave-active: #F2F2F2;
+  color-scheme: dark;
+}
+
+[data-theme="amoled"] {
+  --bg: #000000;
+  --surface: #000000;
+  --surface-lowest: #0C0C0E;
+  --surface-low: #0A0A0C;
+  --surface-container: #161619;
+  --surface-high: #1E1E22;
+  --surface-highest: #28282D;
+  --card-surface: rgba(14, 14, 17, 0.94);
+  --primary: #D0D2D6;
+  --primary-container: #1E1E22;
+  --on-primary: #000000;
+  --on-surface: #F5F5F5;
+  --on-surface-variant: #A0A2A7;
+  --outline: #75787E;
+  --outline-variant: #26262B;
+  --divider: rgba(38, 38, 43, 0.65);
+  --destructive: #E53935;
+
+  --card-fill: linear-gradient(180deg, #131418 0%, #0A0B0E 100%);
+  --card-border: rgba(255, 255, 255, 0.055);
+  --dock-fill: linear-gradient(180deg, #1F2026 0%, #111216 100%);
+  --dock-border: rgba(255, 255, 255, 0.06);
+  --dock-active: rgba(255, 255, 255, 0.11);
+  --dock-shadow: 0 20px 48px rgba(0, 0, 0, 0.72), 0 2px 10px rgba(0, 0, 0, 0.5);
+  --card-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --wave-inactive: rgba(245, 245, 245, 0.22);
+  --wave-active: #F5F5F5;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg);
+  color: var(--on-surface);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow: hidden;
+  user-select: none;
+}
+
+/* Editorial sculpted surfaces — strictly opaque monochrome gradients, no frosted glass blur */
+.noma-card {
+  background: var(--card-fill);
+  border: 1px solid var(--card-border);
+  border-radius: 16px;
+  box-shadow: var(--card-shadow);
+}
+
+.noma-dock {
+  background: var(--dock-fill);
+  border: 1px solid var(--dock-border);
+  border-radius: 9999px;
+  box-shadow: var(--dock-shadow);
+}
+
+.noma-sidebar {
+  background: var(--surface-low);
+  border-right: 1px solid var(--divider);
+}
+
+.noma-wordmark {
+  font-weight: 400;
+  letter-spacing: 5px;
+  text-transform: uppercase;
+}
+
+/* Subtle editorial scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--outline-variant);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--outline);
+}
+
+@keyframes eq-pulse {
+  0%, 100% { transform: scaleY(0.32); }
+  50% { transform: scaleY(1); }
+}
+
+.eq-bar-1 {
+  animation: eq-pulse 0.82s ease-in-out infinite;
+  transform-origin: bottom;
+}
+
+.eq-bar-2 {
+  animation: eq-pulse 0.64s ease-in-out 0.18s infinite;
+  transform-origin: bottom;
+}
+
+.eq-bar-3 {
+  animation: eq-pulse 0.94s ease-in-out 0.34s infinite;
+  transform-origin: bottom;
+}
